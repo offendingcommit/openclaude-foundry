@@ -10,6 +10,8 @@
     "mine-history:fundraising": "node scripts/mine-history.mjs --preset presets/fundraising-workflows.json",
     "prepare-router": "node scripts/prepare-tool-routing.mjs --preset presets/unbrowse-workflows.json --out dist/unbrowse-workflows/tool-routing-report.json",
     "prepare-router:fundraising": "node scripts/prepare-tool-routing.mjs --preset presets/fundraising-workflows.json --out dist/fundraising-workflows/tool-routing-report.json",
+    "discover-hooks": "node scripts/discover-hook-candidates.mjs --preset presets/unbrowse-workflows.json --out dist/unbrowse-workflows/candidate-hooks.json",
+    "discover-hooks:fundraising": "node scripts/discover-hook-candidates.mjs --preset presets/fundraising-workflows.json --out dist/fundraising-workflows/candidate-hooks.json",
     "fabricate": "node scripts/fabricate-bundle.mjs --preset presets/unbrowse-workflows.json --out dist",
     "fabricate:fundraising": "node scripts/fabricate-bundle.mjs --preset presets/fundraising-workflows.json --out dist",
     "publish-bundle": "node scripts/publish-bundle.mjs --preset presets/unbrowse-workflows.json --out dist",
@@ -18,5 +20,8 @@
   "repository": {
     "type": "git",
     "url": "https://github.com/unbrowse-ai/foundry"
+  },
+  "dependencies": {
+    "compromise": "^14.15.0"
   }
 }
