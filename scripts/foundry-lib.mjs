@@ -9,6 +9,10 @@ import {
   sanitizeEvidenceText,
   writeCandidateSkillScaffold,
 } from "./foundry-candidates.mjs";
+import {
+  discoverCandidateHooks,
+  writeCandidateHookScaffold,
+} from "./foundry-hooks.mjs";
 
 export const MARKER_BEGIN = "<!-- FOUNDRY_BUNDLE:BEGIN -->";
 export const MARKER_END = "<!-- FOUNDRY_BUNDLE:END -->";
@@ -582,6 +586,13 @@ export function writeBundleArtifacts(preset, outRoot, options = {}) {
     ? installCandidateSkills(candidateReport, { host: options.installHost })
     : null;
 
+  const hookInputs = buildHookInputs(preset, texts, toolRoutingReport);
+  const hookReport = hookInputs
+    ? discoverCandidateHooks(preset, hookInputs, {
+      threshold: options.hookThreshold ?? options.threshold,
+    })
+    : null;
+
   writeJson(path.join(bundleDir, "bundle.json"), buildBundleManifest(preset));
   writeJson(path.join(bundleDir, "share.json"), buildShareManifest(preset));
   writeJson(path.join(bundleDir, "registry-entry.json"), buildRegistryEntry(preset));
@@ -595,6 +606,12 @@ export function writeBundleArtifacts(preset, outRoot, options = {}) {
     writeJson(path.join(bundleDir, "candidate-skills.json"), candidateReport);
     for (const candidate of candidateReport.candidates) {
       writeCandidateSkillScaffold(path.join(bundleDir, "candidates", candidate.slug), candidate);
+    }
+  }
+  if (hookReport) {
+    writeJson(path.join(bundleDir, "candidate-hooks.json"), hookReport);
+    for (const candidate of hookReport.candidates) {
+      writeCandidateHookScaffold(path.join(bundleDir, "hooks", candidate.name), candidate);
     }
   }
 
@@ -612,12 +629,24 @@ export function writeBundleArtifacts(preset, outRoot, options = {}) {
       ...(historyReport ? ["history-report.json"] : []),
       ...(toolRoutingReport ? ["tool-routing-report.json", "action-dag.json", "next-action-dataset.json"] : []),
       ...(candidateReport ? ["candidate-skills.json"] : []),
+      ...(hookReport ? ["candidate-hooks.json"] : []),
       ...buildHostTargets().map((target) => target.snippet_path),
     ],
     history_report: historyReport ? path.join(bundleDir, "history-report.json") : null,
     tool_routing_report: toolRoutingReport ? path.join(bundleDir, "tool-routing-report.json") : null,
     candidate_report: candidateReport ? path.join(bundleDir, "candidate-skills.json") : null,
+    hook_report: hookReport ? path.join(bundleDir, "candidate-hooks.json") : null,
     install_result: installResult,
+  };
+}
+
+function buildHookInputs(preset, historyTexts, toolRoutingReport) {
+  const hasHistory = Array.isArray(historyTexts) && historyTexts.length > 0;
+  const sessions = toolRoutingReport ? loadToolTraceSessions(preset) : [];
+  if (!hasHistory && sessions.length === 0 && !preset.hooks) return null;
+  return {
+    historyTexts: hasHistory ? historyTexts : [],
+    toolTraceSessions: sessions,
   };
 }
 

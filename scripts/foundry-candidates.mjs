@@ -1,6 +1,7 @@
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import os from "node:os";
 import path from "node:path";
+import { fuzzyPhraseMatch, lemmatizeTokens } from "./foundry-nlp.mjs";
 
 const STOPWORDS = new Set([
   "about", "after", "agent", "align", "an", "and", "are", "around", "auto", "before", "between", "blockers",
@@ -85,11 +86,8 @@ function stripDiscoveryNoise(text) {
 }
 
 function tokenize(text) {
-  return Array.from(new Set(
-    normalizeText(stripDiscoveryNoise(text))
-      .split(/[^a-z0-9]+/g)
-      .filter((token) => token.length >= 4 && !STOPWORDS.has(token)),
-  ));
+  const pre = normalizeText(stripDiscoveryNoise(text));
+  return lemmatizeTokens(pre, { minLength: 4, stopwords: STOPWORDS });
 }
 
 function titleCase(value) {
@@ -160,16 +158,17 @@ function discoveryScopes(preset) {
 }
 
 function filterTextsForPreset(preset, texts) {
-  const exactMatchers = (preset.history?.skills ?? [])
-    .flatMap((def) => def.matchers ?? [])
-    .map(normalizeText)
-    .filter(Boolean);
+  const fuzzy = preset.history?.fuzzy === true;
+  const rawMatchers = (preset.history?.skills ?? []).flatMap((def) => def.matchers ?? []).filter(Boolean);
+  const exactMatchers = rawMatchers.map(normalizeText).filter(Boolean);
   if (exactMatchers.length > 0) {
-    const exactMatches = texts.filter((text) => {
-      if (isInstructionDump(text)) return false;
+    const matchesMatcher = (text) => {
       const normalized = normalizeText(text);
-      return exactMatchers.some((matcher) => normalized.includes(matcher));
-    });
+      if (exactMatchers.some((matcher) => normalized.includes(matcher))) return true;
+      if (!fuzzy) return false;
+      return rawMatchers.some((matcher) => fuzzyPhraseMatch(text, matcher));
+    };
+    const exactMatches = texts.filter((text) => !isInstructionDump(text) && matchesMatcher(text));
     if (exactMatches.length > 0) return exactMatches;
   }
 
@@ -184,6 +183,7 @@ function filterTextsForPreset(preset, texts) {
 
     return scopes.some((scope) => {
       if (scope.phrases.some((phrase) => normalized.includes(phrase))) return true;
+      if (fuzzy && scope.phrases.some((phrase) => fuzzyPhraseMatch(text, phrase))) return true;
       const overlap = scope.tokens.filter((token) => textTokens.has(token)).length;
       return overlap >= (scope.min_overlap ?? Math.min(2, scope.tokens.length || 0));
     });
